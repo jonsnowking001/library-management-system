@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Register Student — Library{% endblock %}
+{% block page_title %}Register Student{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('students_page') }}" class="apple-btn apple-btn-ghost apple-btn-sm">
+    <i class="bi bi-arrow-left"></i> Back
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="page-hero">
+    <h1>Register a student.</h1>
+    <p>Add a new member to the library.</p>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-6 col-md-8">
+        <div class="apple-card">
+            <div class="apple-card-body" style="padding: 36px;">
+                <form method="POST" action="{{ url_for('add_student') }}">
+                    <div class="apple-form-group">
+                        <label class="apple-label">Student Name <span class="required">*</span></label>
+                        <input type="text" class="apple-input" name="name" required
+                               placeholder="e.g. Aarav Sharma">
+                    </div>
+                    <div class="apple-form-group">
+                        <label class="apple-label">Roll Number <span class="required">*</span></label>
+                        <input type="text" class="apple-input" name="roll_number" required
+                               placeholder="e.g. CS2024001">
+                        <div class="apple-hint">Must be unique across all students.</div>
+                    </div>
+                    <div class="apple-form-group">
+                        <label class="apple-label">Branch <span class="required">*</span></label>
+                        <select class="apple-select" name="branch" required>
+                            <option value="">Select branch…</option>
+                            <option value="Computer Science">Computer Science</option>
+                            <option value="Information Tech">Information Technology</option>
+                            <option value="Electronics">Electronics</option>
+                            <option value="Mechanical">Mechanical</option>
+                            <option value="Civil">Civil</option>
+                            <option value="Electrical">Electrical</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 12px; margin-top: 32px;">
+                        <button type="submit" class="apple-btn apple-btn-primary apple-btn-lg" style="flex: 1;">
+                            Register Student
+                        </button>
+                        <a href="{{ url_for('students_page') }}" class="apple-btn apple-btn-secondary apple-btn-lg">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

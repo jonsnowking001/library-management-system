@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Library{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<div class="page-hero">
+    <h1>Welcome back.</h1>
+    <p>Here's what's happening in your library today.</p>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-4 mb-5">
+    <div class="col-md-3 col-6">
+        <div class="stat-card card-blue">
+            <div class="stat-icon icon-blue"><i class="bi bi-journal-richtext"></i></div>
+            <div class="stat-info">
+                <h3>{{ total_books }}</h3>
+                <p>Total Books</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="stat-card card-green">
+            <div class="stat-icon icon-green"><i class="bi bi-people-fill"></i></div>
+            <div class="stat-info">
+                <h3>{{ total_students }}</h3>
+                <p>Students</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="stat-card card-orange">
+            <div class="stat-icon icon-orange"><i class="bi bi-arrow-left-right"></i></div>
+            <div class="stat-info">
+                <h3>{{ active_borrows }}</h3>
+                <p>Active Borrows</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="stat-card card-red">
+            <div class="stat-icon icon-red"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            <div class="stat-info">
+                <h3>{{ overdue_count }}</h3>
+                <p>Overdue</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions + Recent -->
+<div class="row g-4">
+    <!-- Quick Actions -->
+    <div class="col-lg-4">
+        <div class="page-hero" style="margin-bottom: 20px;">
+            <h1 style="font-size: 1.4rem;">Quick Actions</h1>
+        </div>
+        <div class="d-flex flex-column gap-3">
+            <a href="{{ url_for('issue_book') }}" class="action-card">
+                <div class="action-icon" style="background: rgba(0,113,227,0.1); color: var(--apple-blue);">
+                    <i class="bi bi-arrow-up-right-square"></i>
+                </div>
+                <div class="action-text">
+                    <h6>Issue a Book</h6>
+                    <small>Lend a book to a student</small>
+                </div>
+            </a>
+            <a href="{{ url_for('return_book') }}" class="action-card">
+                <div class="action-icon" style="background: rgba(52,199,89,0.1); color: var(--apple-green);">
+                    <i class="bi bi-arrow-down-left-square"></i>
+                </div>
+                <div class="action-text">
+                    <h6>Return a Book</h6>
+                    <small>Process a book return</small>
+                </div>
+            </a>
+            <a href="{{ url_for('add_book') }}" class="action-card">
+                <div class="action-icon" style="background: rgba(175,82,222,0.1); color: var(--apple-purple);">
+                    <i class="bi bi-plus-square"></i>
+                </div>
+                <div class="action-text">
+                    <h6>Add New Book</h6>
+                    <small>Expand the catalog</small>
+                </div>
+            </a>
+            <a href="{{ url_for('add_student') }}" class="action-card">
+                <div class="action-icon" style="background: rgba(255,149,0,0.1); color: var(--apple-orange);">
+                    <i class="bi bi-person-plus"></i>
+                </div>
+                <div class="action-text">
+                    <h6>Register Student</h6>
+                    <small>Add a new member</small>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="col-lg-8">
+        <div class="apple-card">
+            <div class="apple-card-header">
+                <h3>Recent Transactions</h3>
+                <span class="header-badge">Last 5</span>
+            </div>
+            <div class="apple-card-body flush">
+                {% if recent_activity %}
+                <table class="apple-table">
+                    <thead>
+                        <tr>
+                            <th>Record</th>
+                            <th>Student</th>
+                            <th>Book</th>
+                            <th>Issued</th>
+                            <th>Due</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in recent_activity %}
+                        <tr>
+                            <td><span class="cell-code">{{ item.record.record_id }}</span></td>
+                            <td class="cell-title">{{ item.student_name }}</td>
+                            <td>{{ item.book_title }}</td>
+                            <td>{{ item.record.issue_date }}</td>
+                            <td>{{ item.record.due_date }}</td>
+                            <td>
+                                {% if item.record.is_returned %}
+                                    <span class="apple-badge apple-badge-green"><i class="bi bi-check-circle-fill"></i> Returned</span>
+                                {% elif item.record.days_until_due() < 0 %}
+                                    <span class="apple-badge apple-badge-red"><i class="bi bi-exclamation-circle-fill"></i> Overdue</span>
+                                {% else %}
+                                    <span class="apple-badge apple-badge-blue"><i class="bi bi-clock-fill"></i> Active</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state">
+                    <div class="empty-icon"><i class="bi bi-tray"></i></div>
+                    <p>No transactions yet. Issue your first book to get started.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

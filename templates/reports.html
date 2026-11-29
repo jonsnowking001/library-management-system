@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Reports — Library{% endblock %}
+{% block page_title %}Reports{% endblock %}
+
+{% block content %}
+<div class="page-hero">
+    <h1>Reports & Analytics</h1>
+    <p>Insights across your library at a glance.</p>
+</div>
+
+<!-- Statistics Row -->
+<div class="row g-3 mb-5">
+    {% set stat_colors = ['blue', 'green', 'orange', 'red', 'purple', 'blue', 'green'] %}
+    {% set stat_icons  = ['journal-richtext', 'people-fill', 'arrow-left-right', 'exclamation-triangle-fill', 'receipt', 'box-arrow-right', 'currency-rupee'] %}
+    {% for key, value in stats.items() %}
+    <div class="col-lg-3 col-md-4 col-6">
+        <div class="stat-card card-{{ stat_colors[loop.index0 % 7] }}">
+            <div class="stat-icon icon-{{ stat_colors[loop.index0 % 7] }}">
+                <i class="bi bi-{{ stat_icons[loop.index0 % 7] }}"></i>
+            </div>
+            <div class="stat-info">
+                <h3 style="font-size: 1.5rem;">{{ value }}</h3>
+                <p>{{ key }}</p>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Charts -->
+<div class="row g-4 mb-5">
+    <!-- Genre Distribution -->
+    <div class="col-md-6">
+        <div class="apple-card" style="height: 100%;">
+            <div class="apple-card-header">
+                <h3>Books by Genre</h3>
+            </div>
+            <div class="apple-card-body">
+                {% set genre_colors = ['#0071e3', '#5856d6', '#af52de', '#ff9500', '#34c759', '#ff3b30', '#5ac8fa', '#ff6723'] %}
+                {% set genre_total = genre_data.values()|list|sum %}
+                {% for genre, count in genre_data.items() %}
+                <div class="chart-row">
+                    <div class="chart-label">{{ genre }}</div>
+                    <div class="chart-bar-wrap">
+                        <div class="chart-bar-fill"
+                             style="width: {{ (count / genre_total * 100)|int }}%;
+                                    background: {{ genre_colors[loop.index0 % 8] }};"></div>
+                    </div>
+                    <div class="chart-value">{{ count }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Branch Distribution -->
+    <div class="col-md-6">
+        <div class="apple-card" style="height: 100%;">
+            <div class="apple-card-header">
+                <h3>Students by Branch</h3>
+            </div>
+            <div class="apple-card-body">
+                {% set branch_colors = ['#5856d6', '#0071e3', '#34c759', '#ff9500', '#af52de', '#ff3b30', '#5ac8fa'] %}
+                {% set branch_total = branch_data.values()|list|sum %}
+                {% for branch, count in branch_data.items() %}
+                <div class="chart-row">
+                    <div class="chart-label">{{ branch }}</div>
+                    <div class="chart-bar-wrap">
+                        <div class="chart-bar-fill"
+                             style="width: {{ (count / branch_total * 100)|int }}%;
+                                    background: {{ branch_colors[loop.index0 % 7] }};"></div>
+                    </div>
+                    <div class="chart-value">{{ count }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Overdue -->
+<div class="apple-card">
+    <div class="apple-card-header" style="{% if overdue %}background: rgba(255,59,48,0.06);{% endif %}">
+        <h3>{% if overdue %}<i class="bi bi-exclamation-triangle-fill" style="color: var(--apple-red);"></i> {% endif %}Overdue Books</h3>
+        <span class="header-badge" style="{% if overdue %}background: rgba(255,59,48,0.1); color: var(--apple-red);{% endif %}">
+            {{ overdue|length }}
+        </span>
+    </div>
+    <div class="apple-card-body flush">
+        {% if overdue %}
+        <table class="apple-table">
+            <thead>
+                <tr>
+                    <th>Record</th>
+                    <th>Student</th>
+                    <th>Book</th>
+                    <th>Due Date</th>
+                    <th>Overdue</th>
+                    <th>Est. Fine</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in overdue %}
+                <tr>
+                    <td><span class="cell-code">{{ item.record.record_id }}</span></td>
+                    <td class="cell-title">{{ item.student_name }}</td>
+                    <td>{{ item.book_title }}</td>
+                    <td>{{ item.record.due_date }}</td>
+                    <td><span class="apple-badge apple-badge-red">{{ item.overdue_days }} days</span></td>
+                    <td><span style="color: var(--apple-red); font-weight: 700;">₹{{ "%.2f"|format(item.record.fine_amount) }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state" style="padding: 40px;">
+            <div class="empty-icon" style="color: var(--apple-green);"><i class="bi bi-check-circle-fill"></i></div>
+            <p style="font-weight: 600; color: var(--apple-green);">No overdue books. Everything is on time.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

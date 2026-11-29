@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Add Book — Library{% endblock %}
+{% block page_title %}Add Book{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('books_page') }}" class="apple-btn apple-btn-ghost apple-btn-sm">
+    <i class="bi bi-arrow-left"></i> Back
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="page-hero">
+    <h1>Add a new book.</h1>
+    <p>Expand your library's collection.</p>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-6 col-md-8">
+        <div class="apple-card">
+            <div class="apple-card-body" style="padding: 36px;">
+                <form method="POST" action="{{ url_for('add_book') }}">
+                    <div class="apple-form-group">
+                        <label class="apple-label">Book Title <span class="required">*</span></label>
+                        <input type="text" class="apple-input" name="title" required
+                               placeholder="e.g. Data Structures & Algorithms">
+                    </div>
+                    <div class="apple-form-group">
+                        <label class="apple-label">Author <span class="required">*</span></label>
+                        <input type="text" class="apple-input" name="author" required
+                               placeholder="e.g. Thomas H. Cormen">
+                    </div>
+                    <div class="apple-form-group">
+                        <label class="apple-label">Genre <span class="required">*</span></label>
+                        <select class="apple-select" name="genre" required>
+                            <option value="">Select genre…</option>
+                            <option value="Computer Science">Computer Science</option>
+                            <option value="Technology">Technology</option>
+                            <option value="Science">Science</option>
+                            <option value="Fiction">Fiction</option>
+                            <option value="History">History</option>
+                            <option value="Mathematics">Mathematics</option>
+                            <option value="Engineering">Engineering</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="apple-form-group">
+                        <label class="apple-label">Number of Copies</label>
+                        <input type="number" class="apple-input" name="copies" value="1" min="1" max="20"
+                               style="max-width: 120px;">
+                    </div>
+                    <div style="display: flex; gap: 12px; margin-top: 32px;">
+                        <button type="submit" class="apple-btn apple-btn-primary apple-btn-lg" style="flex: 1;">
+                            Add Book
+                        </button>
+                        <a href="{{ url_for('books_page') }}" class="apple-btn apple-btn-secondary apple-btn-lg">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

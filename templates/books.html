@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Books — Library{% endblock %}
+{% block page_title %}Books{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('add_book') }}" class="apple-btn apple-btn-primary apple-btn-sm">
+    <i class="bi bi-plus"></i> Add Book
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="page-hero">
+    <h1>Book Catalog</h1>
+    <p>Browse, search, and manage your entire collection.</p>
+</div>
+
+<!-- Search & Filter -->
+<form method="GET" action="{{ url_for('books_page') }}" style="margin-bottom: 28px;">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-7">
+            <div class="apple-search-bar">
+                <i class="bi bi-search"></i>
+                <input type="text" name="search" placeholder="Search by title or author…" value="{{ keyword }}">
+                <button type="submit" class="apple-btn apple-btn-primary apple-btn-sm">Search</button>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select class="apple-select" name="filter" onchange="this.form.submit()">
+                <option value="all"       {% if filter_type == 'all'       %}selected{% endif %}>All Books</option>
+                <option value="available"  {% if filter_type == 'available' %}selected{% endif %}>Available</option>
+                <option value="issued"     {% if filter_type == 'issued'    %}selected{% endif %}>Currently Issued</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <span style="font-size: 0.82rem; color: var(--apple-gray-1); font-weight: 500;">
+                {{ books|length }} book{{ 's' if books|length != 1 }}
+            </span>
+        </div>
+    </div>
+</form>
+
+<!-- Books Table -->
+<div class="apple-card">
+    <div class="apple-card-body flush">
+        {% if books %}
+        <div class="table-responsive">
+            <table class="apple-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Title</th>
+                        <th>Author</th>
+                        <th>Genre</th>
+                        <th>Availability</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for book in books %}
+                    <tr>
+                        <td><span class="cell-code">{{ book.book_id }}</span></td>
+                        <td class="cell-title">{{ book.title }}</td>
+                        <td>{{ book.author }}</td>
+                        <td><span class="apple-badge apple-badge-gray">{{ book.genre }}</span></td>
+                        <td style="min-width: 160px;">
+                            {% set pct = (book.available_copies / book.total_copies * 100) | int %}
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div class="apple-progress" style="flex: 1;">
+                                    <div class="apple-progress-bar {% if pct < 34 %}bar-red{% elif pct < 67 %}bar-orange{% else %}bar-green{% endif %}"
+                                         style="width: {{ pct }}%"></div>
+                                </div>
+                                <span style="font-size: 0.82rem; font-weight: 600; min-width: 32px;">
+                                    {{ book.available_copies }}/{{ book.total_copies }}
+                                </span>
+                            </div>
+                        </td>
+                        <td>
+                            {% if book.is_available() %}
+                                <span class="apple-badge apple-badge-green">Available</span>
+                            {% else %}
+                                <span class="apple-badge apple-badge-red">All Issued</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if book.available_copies == book.total_copies %}
+                            <a href="{{ url_for('delete_book', book_id=book.book_id) }}"
+                               class="apple-btn apple-btn-danger apple-btn-sm"
+                               onclick="return confirm('Remove {{ book.title }}?')">
+                                <i class="bi bi-trash3"></i>
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-journal-x"></i></div>
+            <p>No books found. {% if keyword %}Try a different search.{% else %}Add your first book to get started.{% endif %}</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

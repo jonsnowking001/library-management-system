@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ student.name }} — Library{% endblock %}
+{% block page_title %}Student Profile{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('students_page') }}" class="apple-btn apple-btn-ghost apple-btn-sm">
+    <i class="bi bi-arrow-left"></i> All Students
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Profile Card -->
+<div class="apple-card" style="margin-bottom: 32px;">
+    <div class="detail-header">
+        <div class="student-avatar-lg">{{ student.name[0] }}</div>
+        <div style="flex: 1;">
+            <h1 style="font-size: 1.8rem; font-weight: 700; letter-spacing: -0.03em; margin: 0;">
+                {{ student.name }}
+            </h1>
+            <div class="detail-meta">
+                <div class="detail-meta-item">
+                    <small>Student ID</small>
+                    <p><span class="cell-code" style="font-size: 0.88rem;">{{ student.student_id }}</span></p>
+                </div>
+                <div class="detail-meta-item">
+                    <small>Roll Number</small>
+                    <p>{{ student.roll_number }}</p>
+                </div>
+                <div class="detail-meta-item">
+                    <small>Branch</small>
+                    <p><span class="apple-badge apple-badge-purple">{{ student.branch }}</span></p>
+                </div>
+            </div>
+            <div style="margin-top: 16px; display: flex; align-items: center; gap: 12px;">
+                <span style="font-size: 0.82rem; color: var(--apple-gray-1); font-weight: 500;">Books borrowed</span>
+                <span style="font-size: 1.2rem; font-weight: 700;
+                    {% if student.borrowed_book_ids|length >= 3 %}color: var(--apple-red);
+                    {% else %}color: var(--apple-green);{% endif %}">
+                    {{ student.borrowed_book_ids|length }}
+                </span>
+                <span style="font-size: 0.82rem; color: var(--apple-gray-2);">/ 3</span>
+                <div class="apple-progress" style="width: 100px;">
+                    {% set pct = (student.borrowed_book_ids|length / 3 * 100) | int %}
+                    <div class="apple-progress-bar {% if pct >= 100 %}bar-red{% elif pct > 0 %}bar-orange{% else %}bar-green{% endif %}"
+                         style="width: {{ pct }}%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Borrow History -->
+<div class="apple-card">
+    <div class="apple-card-header">
+        <h3>Borrowing History</h3>
+        <span class="header-badge">{{ history|length }} record{{ 's' if history|length != 1 }}</span>
+    </div>
+    <div class="apple-card-body flush">
+        {% if history %}
+        <table class="apple-table">
+            <thead>
+                <tr>
+                    <th>Record</th>
+                    <th>Book</th>
+                    <th>Issued</th>
+                    <th>Due</th>
+                    <th>Returned</th>
+                    <th>Fine</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in history %}
+                <tr>
+                    <td><span class="cell-code">{{ item.record.record_id }}</span></td>
+                    <td class="cell-title">{{ item.book_title }}</td>
+                    <td>{{ item.record.issue_date }}</td>
+                    <td>{{ item.record.due_date }}</td>
+                    <td>{{ item.record.return_date if item.record.return_date else '—' }}</td>
+                    <td>
+                        {% if item.record.fine_amount > 0 %}
+                            <span style="color: var(--apple-red); font-weight: 600;">₹{{ "%.2f"|format(item.record.fine_amount) }}</span>
+                        {% else %}
+                            <span style="color: var(--apple-gray-2);">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.record.is_returned %}
+                            <span class="apple-badge apple-badge-green"><i class="bi bi-check-circle-fill"></i> Returned</span>
+                        {% elif item.record.days_until_due() < 0 %}
+                            <span class="apple-badge apple-badge-red"><i class="bi bi-exclamation-circle-fill"></i> Overdue {{ item.record.days_until_due()|abs }}d</span>
+                        {% else %}
+                            <span class="apple-badge apple-badge-blue"><i class="bi bi-clock-fill"></i> {{ item.record.days_until_due() }}d left</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-journal-x"></i></div>
+            <p>No borrowing history yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

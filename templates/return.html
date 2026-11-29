@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Return Book — Library{% endblock %}
+{% block page_title %}Return Book{% endblock %}
+
+{% block content %}
+<div class="page-hero">
+    <h1>Return a book.</h1>
+    <p>Process a book return and calculate any overdue fines.</p>
+</div>
+
+<div class="row g-4">
+    <!-- Return Form -->
+    <div class="col-lg-5">
+        <div class="apple-card">
+            <div class="apple-card-header" style="background: var(--apple-green); border: none;">
+                <h3 style="color: #fff;"><i class="bi bi-arrow-down-left-square"></i> Return Form</h3>
+            </div>
+            <div class="apple-card-body" style="padding: 32px;">
+                <form method="POST" action="{{ url_for('return_book') }}">
+                    <div class="apple-form-group">
+                        <label class="apple-label">Student ID <span class="required">*</span></label>
+                        <input type="text" class="apple-input" name="student_id" required
+                               placeholder="e.g. S001" list="student-list">
+                        <datalist id="student-list">
+                            {% for item in active_records %}
+                            <option value="{{ item.record.student_id }}">{{ item.student_name }}</option>
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    <div class="apple-form-group">
+                        <label class="apple-label">Book ID <span class="required">*</span></label>
+                        <input type="text" class="apple-input" name="book_id" required
+                               placeholder="e.g. B001" list="book-list">
+                        <datalist id="book-list">
+                            {% for item in active_records %}
+                            <option value="{{ item.record.book_id }}">{{ item.book_title }}</option>
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    <button type="submit" class="apple-btn apple-btn-success apple-btn-lg" style="width: 100%; margin-top: 12px;">
+                        Return Book
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Borrows -->
+    <div class="col-lg-7">
+        <div class="apple-card" style="height: 100%;">
+            <div class="apple-card-header">
+                <h3>Currently Issued</h3>
+                <span class="header-badge">{{ active_records|length }}</span>
+            </div>
+            <div class="apple-card-body flush" style="max-height: 600px; overflow-y: auto;">
+                {% if active_records %}
+                <table class="apple-table">
+                    <thead>
+                        <tr>
+                            <th>Record</th>
+                            <th>Student</th>
+                            <th>Book</th>
+                            <th>Due</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in active_records %}
+                        <tr>
+                            <td><span class="cell-code">{{ item.record.record_id }}</span></td>
+                            <td>
+                                <div class="cell-title">{{ item.student_name }}</div>
+                                <div class="cell-subtitle">{{ item.record.student_id }}</div>
+                            </td>
+                            <td>
+                                <div class="cell-title">{{ item.book_title }}</div>
+                                <div class="cell-subtitle">{{ item.record.book_id }}</div>
+                            </td>
+                            <td>{{ item.record.due_date }}</td>
+                            <td>
+                                {% if item.days_left < 0 %}
+                                    <span class="apple-badge apple-badge-red">
+                                        <i class="bi bi-exclamation-circle-fill"></i> Overdue {{ item.days_left|abs }}d
+                                    </span>
+                                {% elif item.days_left <= 3 %}
+                                    <span class="apple-badge apple-badge-orange">
+                                        <i class="bi bi-clock-fill"></i> {{ item.days_left }}d left
+                                    </span>
+                                {% else %}
+                                    <span class="apple-badge apple-badge-blue">
+                                        <i class="bi bi-clock-fill"></i> {{ item.days_left }}d left
+                                    </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state">
+                    <div class="empty-icon"><i class="bi bi-check-circle" style="color: var(--apple-green);"></i></div>
+                    <p>All books have been returned. Nothing outstanding.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

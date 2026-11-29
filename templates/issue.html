@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Issue Book — Library{% endblock %}
+{% block page_title %}Issue Book{% endblock %}
+
+{% block content %}
+<div class="page-hero">
+    <h1>Issue a book.</h1>
+    <p>Lend a book to a registered student.</p>
+</div>
+
+<div class="row g-4">
+    <!-- Issue Form -->
+    <div class="col-lg-5">
+        <div class="apple-card">
+            <div class="apple-card-header" style="background: var(--apple-blue); border: none;">
+                <h3 style="color: #fff;"><i class="bi bi-arrow-up-right-square"></i> Issue Form</h3>
+            </div>
+            <div class="apple-card-body" style="padding: 32px;">
+                <form method="POST" action="{{ url_for('issue_book') }}">
+                    <div class="apple-form-group">
+                        <label class="apple-label">Student <span class="required">*</span></label>
+                        <select class="apple-select" name="student_id" required>
+                            <option value="">Choose a student…</option>
+                            {% for s in students %}
+                            <option value="{{ s.student_id }}">
+                                {{ s.student_id }} — {{ s.name }} ({{ s.roll_number }}) · {{ s.borrowed_book_ids|length }}/3
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="apple-hint">Only students below the 3-book limit are listed.</div>
+                    </div>
+                    <div class="apple-form-group">
+                        <label class="apple-label">Book <span class="required">*</span></label>
+                        <select class="apple-select" name="book_id" required>
+                            <option value="">Choose a book…</option>
+                            {% for b in books %}
+                            <option value="{{ b.book_id }}">
+                                {{ b.book_id }} — {{ b.title }} · {{ b.available_copies }} avail.
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="apple-hint">Only available books are listed.</div>
+                    </div>
+                    <button type="submit" class="apple-btn apple-btn-primary apple-btn-lg" style="width: 100%; margin-top: 12px;">
+                        Issue Book
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Rules -->
+        <div class="apple-card" style="margin-top: 20px;">
+            <div class="apple-card-body">
+                <h3 style="font-size: 0.95rem; font-weight: 600; margin-bottom: 16px; letter-spacing: -0.02em;">
+                    <i class="bi bi-info-circle" style="color: var(--apple-blue);"></i> Library Rules
+                </h3>
+                <ul class="rules-list">
+                    <li><i class="bi bi-check2"></i> Maximum <strong>3 books</strong> per student at a time</li>
+                    <li><i class="bi bi-check2"></i> Loan period is <strong>14 days</strong></li>
+                    <li><i class="bi bi-check2"></i> Overdue fine of <strong>₹5 per day</strong></li>
+                    <li><i class="bi bi-check2"></i> Same book cannot be issued twice to same student</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Available Books -->
+    <div class="col-lg-7">
+        <div class="apple-card" style="height: 100%;">
+            <div class="apple-card-header">
+                <h3>Available Books</h3>
+                <span class="header-badge">{{ books|length }}</span>
+            </div>
+            <div class="apple-card-body flush" style="max-height: 600px; overflow-y: auto;">
+                {% if books %}
+                <table class="apple-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Title</th>
+                            <th>Author</th>
+                            <th>Copies</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for book in books %}
+                        <tr>
+                            <td><span class="cell-code">{{ book.book_id }}</span></td>
+                            <td class="cell-title">{{ book.title }}</td>
+                            <td>
+                                <div class="cell-subtitle">{{ book.author }}</div>
+                            </td>
+                            <td><span class="apple-badge apple-badge-green">{{ book.available_copies }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state">
+                    <div class="empty-icon"><i class="bi bi-journal-x"></i></div>
+                    <p>No books available right now.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
