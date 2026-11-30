@@ -7,7 +7,8 @@ Concepts: Classes, Objects, Functions
 """
 
 from flask_sqlalchemy import SQLAlchemy
-from datetime import date
+from datetime import date, datetime, timezone
+from werkzeug.security import generate_password_hash, check_password_hash
 
 db = SQLAlchemy()
 
@@ -125,10 +126,14 @@ class BorrowRecordDB(db.Model):
     def days_until_due(self):
         return (self.due_date - date.today()).days
 
-    def calculate_fine(self):
+    def estimate_fine(self):
+        """Return computed overdue fine without mutating database state."""
         check_date = self.return_date if self.return_date else date.today()
         overdue_days = (check_date - self.due_date).days
-        self.fine_amount = max(0.0, overdue_days * FINE_PER_DAY)
+        return max(0.0, float(overdue_days * FINE_PER_DAY))
+
+    def calculate_fine(self):
+        self.fine_amount = self.estimate_fine()
         return self.fine_amount
 
     def close(self):
@@ -152,3 +157,24 @@ class BorrowRecordDB(db.Model):
 
     def __repr__(self):
         return f"<BorrowRecord {self.record_id}>"
+
+
+# ═══════════════════════════════════════════════
+#  ADMIN TABLE
+# ═══════════════════════════════════════════════
+class AdminDB(db.Model):
+    __tablename__ = "admins"
+
+    id            = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    username      = db.Column(db.String(80), unique=True, nullable=False)
+    password_hash = db.Column(db.String(256), nullable=False)
+    created_at    = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    def set_password(self, password: str) -> None:
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password: str) -> bool:
+        return check_password_hash(self.password_hash, password)
+
+    def __repr__(self):
+        return f"<Admin {self.username}>"

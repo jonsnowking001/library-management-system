@@ -107,7 +107,7 @@
                     <td>{{ item.book_title }}</td>
                     <td>{{ item.record.due_date }}</td>
                     <td><span class="apple-badge apple-badge-red">{{ item.overdue_days }} days</span></td>
-                    <td><span style="color: var(--apple-red); font-weight: 700;">₹{{ "%.2f"|format(item.record.fine_amount) }}</span></td>
+                    <td><span style="color: var(--apple-red); font-weight: 700;">₹{{ "%.2f"|format(item.est_fine) }}</span></td>
                 </tr>
                 {% endfor %}
             </tbody>

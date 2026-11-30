@@ -77,13 +77,24 @@ pip install -r requirements.txt
 ```
 
 ### 3. Environment Configuration
-Copy the template and adjust settings as needed:
+Copy `.env.example` to `.env` and configure your environment variables:
 ```bash
 cp .env.example .env
 ```
-Ensure a strong `SECRET_KEY` is provided for session security and CSRF protection.
+Supported variables in `.env`:
+- `SECRET_KEY`: Cryptographic secret key used for session signing and CSRF tokens (required in production).
+- `FLASK_ENV`: Application mode (`development` or `production`).
+- `FLASK_DEBUG`: Set to `1` to enable debug mode in development (`0` in production).
+- `PORT`: Server port (default `5000`).
+- `SESSION_COOKIE_SECURE`: Set to `1` when serving over HTTPS (`0` for local HTTP).
 
-### 4. Run the Web Application
+### 4. Create an Administrator Account
+Create an administrator account securely via the Flask CLI:
+```bash
+flask --app app create-admin
+```
+
+### 5. Run the Web Application
 ```bash
 python app.py
 ```
@@ -92,6 +103,12 @@ Then open your browser and go to: **http://127.0.0.1:5000**
 *(Optional) To run the CLI version instead:*
 ```bash
 python main.py
+```
+
+### 6. Run Automated Tests
+Execute the `pytest` test suite (uses an isolated temporary SQLite database):
+```bash
+pytest
 ```
 
 ---

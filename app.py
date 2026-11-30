@@ -8,13 +8,15 @@ Run: python app.py
 
 import os
 import re
+from functools import wraps
 from datetime import date, timedelta
+import click
 from dotenv import load_dotenv
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session
 from flask_wtf.csrf import CSRFProtect, CSRFError
 from sqlalchemy.exc import IntegrityError
 from db_models import (
-    db, BookDB, StudentDB, BorrowRecordDB,
+    db, BookDB, StudentDB, BorrowRecordDB, AdminDB,
     LOAN_PERIOD_DAYS, MAX_BORROW_LIMIT, FINE_PER_DAY
 )
 
@@ -63,7 +65,62 @@ csrf = CSRFProtect(app)
 @app.errorhandler(CSRFError)
 def handle_csrf_error(e):
     flash("Session security token expired or invalid. Please try again.", "error")
-    return redirect(request.referrer or url_for("dashboard")), 400
+    return redirect(request.referrer or url_for("login"))
+
+
+def login_required(f):
+    """Require an authenticated administrator session for protected routes."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not session.get("admin_id"):
+            flash("Please sign in to access the Library Management System.", "error")
+            return redirect(url_for("login"))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+# ═══════════════════════════════════════════════
+#  AUTHENTICATION ROUTES
+# ═══════════════════════════════════════════════
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("admin_id"):
+        return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        if not username or not password:
+            flash("Invalid username or password.", "error")
+            return redirect(url_for("login"))
+
+        admin = AdminDB.query.filter_by(username=username).first()
+        if admin and admin.check_password(password):
+            # Regenerate session to prevent session fixation while
+            # preserving the CSRF token secret (Flask-WTF stores it
+            # in the session under 'csrf_token').
+            csrf_secret = session.get("csrf_token")
+            session.clear()
+            if csrf_secret:
+                session["csrf_token"] = csrf_secret
+            session.permanent = True
+            session["admin_id"] = admin.id
+            session["admin_username"] = admin.username
+            flash(f"Welcome back, {admin.username}.", "success")
+            return redirect(url_for("dashboard"))
+
+        flash("Invalid username or password.", "error")
+        return redirect(url_for("login"))
+
+    return render_template("login.html")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    flash("You have been signed out.", "success")
+    return redirect(url_for("login"))
 
 
 # ═══════════════════════════════════════════════
@@ -189,7 +246,7 @@ def get_stats():
         "Overdue Books"        : len(overdue),
         "Total Transactions"   : BorrowRecordDB.query.count(),
         "Copies Currently Out" : copies_out,
-        "Total Fine Collected" : f"₹{total_fine:.2f}",
+        "Total Fines Assessed" : f"₹{total_fine:.2f}",
     }
 
 
@@ -197,6 +254,7 @@ def get_stats():
 #  DASHBOARD
 # ═══════════════════════════════════════════════
 @app.route("/")
+@login_required
 def dashboard():
     stats = get_stats()
     recent_records = BorrowRecordDB.query.order_by(BorrowRecordDB.id.desc()).limit(5).all()
@@ -224,6 +282,7 @@ def dashboard():
 #  BOOK ROUTES
 # ═══════════════════════════════════════════════
 @app.route("/books")
+@login_required
 def books_page():
     keyword     = request.args.get("search", "").strip()
     filter_type = request.args.get("filter", "all")
@@ -245,6 +304,7 @@ def books_page():
 
 
 @app.route("/books/add", methods=["GET", "POST"])
+@login_required
 def add_book():
     if request.method == "POST":
         title  = request.form.get("title",  "").strip()
@@ -309,6 +369,7 @@ def add_book():
 
 
 @app.route("/books/delete/<book_id>", methods=["POST"])
+@login_required
 def delete_book(book_id):
     book_id = (book_id or "").strip()
     if not book_id:
@@ -350,6 +411,7 @@ def delete_book(book_id):
 #  STUDENT ROUTES
 # ═══════════════════════════════════════════════
 @app.route("/students")
+@login_required
 def students_page():
     keyword = request.args.get("search", "").strip()
     if keyword:
@@ -364,6 +426,7 @@ def students_page():
 
 
 @app.route("/students/add", methods=["GET", "POST"])
+@login_required
 def add_student():
     if request.method == "POST":
         name   = request.form.get("name",        "").strip()
@@ -419,6 +482,7 @@ def add_student():
 
 
 @app.route("/students/<student_id>")
+@login_required
 def student_detail(student_id):
     student = StudentDB.query.filter_by(student_id=student_id).first()
     if not student:
@@ -437,6 +501,7 @@ def student_detail(student_id):
 #  ISSUE ROUTE
 # ═══════════════════════════════════════════════
 @app.route("/issue", methods=["GET", "POST"])
+@login_required
 def issue_book():
     if request.method == "POST":
         sid     = request.form.get("student_id", "").strip()
@@ -495,6 +560,7 @@ def issue_book():
 #  RETURN ROUTE
 # ═══════════════════════════════════════════════
 @app.route("/return", methods=["GET", "POST"])
+@login_required
 def return_book():
     if request.method == "POST":
         sid     = request.form.get("student_id", "").strip()
@@ -553,6 +619,7 @@ def return_book():
 #  REPORTS ROUTE
 # ═══════════════════════════════════════════════
 @app.route("/reports")
+@login_required
 def reports_page():
     stats  = get_stats()
     today  = date.today()
@@ -564,12 +631,12 @@ def reports_page():
 
     overdue_enriched = []
     for r in overdue_records:
-        r.calculate_fine()
         overdue_enriched.append({
             "record"      : r,
             "book_title"  : r.book.title   if r.book    else "Unknown",
             "student_name": r.student.name if r.student else "Unknown",
             "overdue_days": (today - r.due_date).days,
+            "est_fine"    : r.estimate_fine(),
         })
 
     # Genre distribution
@@ -601,8 +668,51 @@ def reports_page():
 #  API
 # ═══════════════════════════════════════════════
 @app.route("/api/stats")
+@login_required
 def api_stats():
     return jsonify(get_stats())
+
+
+# ═══════════════════════════════════════════════
+#  CLI COMMANDS
+# ═══════════════════════════════════════════════
+@app.cli.command("create-admin")
+def create_admin_command():
+    """Create a new administrator account securely via CLI."""
+    username = click.prompt("Admin username", type=str).strip()
+    if not username:
+        click.echo("Error: Username cannot be empty.")
+        raise SystemExit(1)
+    if len(username) > 80:
+        click.echo("Error: Username cannot exceed 80 characters.")
+        raise SystemExit(1)
+
+    if AdminDB.query.filter_by(username=username).first():
+        click.echo(f"Error: Administrator '{username}' already exists.")
+        raise SystemExit(1)
+
+    password = click.prompt("Password", hide_input=True, confirmation_prompt=True)
+    if not password or len(password.strip()) == 0:
+        click.echo("Error: Password cannot be empty.")
+        raise SystemExit(1)
+    if len(password) < 8:
+        click.echo("Error: Password must be at least 8 characters long.")
+        raise SystemExit(1)
+
+    admin = AdminDB(username=username)
+    admin.set_password(password)
+    try:
+        db.session.add(admin)
+        db.session.commit()
+        click.echo(f"Administrator '{username}' created successfully.")
+    except IntegrityError:
+        db.session.rollback()
+        click.echo(f"Error: Administrator '{username}' already exists.")
+        raise SystemExit(1)
+    except Exception as e:
+        db.session.rollback()
+        click.echo(f"Error creating administrator: {e}")
+        raise SystemExit(1)
 
 
 # ═══════════════════════════════════════════════

@@ -56,6 +56,20 @@
         </nav>
 
         <div class="sidebar-footer">
+            {% if session.get('admin_id') %}
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+                <span style="font-size: 0.78rem; color: rgba(255,255,255,0.8); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                    <i class="bi bi-person-circle" style="margin-right: 4px;"></i>{{ session.get('admin_username') }}
+                </span>
+                <form method="POST" action="{{ url_for('logout') }}" style="margin: 0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" title="Sign Out"
+                            style="background: rgba(255,59,48,0.16); color: #ff453a; border: none; border-radius: 6px; padding: 4px 10px; font-size: 0.75rem; font-weight: 600; cursor: pointer;">
+                        <i class="bi bi-box-arrow-right"></i> Logout
+                    </button>
+                </form>
+            </div>
+            {% endif %}
             <small>Built for ML Project</small>
         </div>
     </div>
