@@ -2,41 +2,118 @@
 app.py
 ------
 Flask Web Application — Library Book Issue & Return System
-Now backed by SQLite database via SQLAlchemy.
+Backed by SQLite database via SQLAlchemy.
 Run: python app.py
 """
 
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+import os
+import re
 from datetime import date, timedelta
-from db_models import db, BookDB, StudentDB, BorrowRecordDB, LOAN_PERIOD_DAYS, MAX_BORROW_LIMIT, FINE_PER_DAY
+from dotenv import load_dotenv
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from flask_wtf.csrf import CSRFProtect, CSRFError
+from sqlalchemy.exc import IntegrityError
+from db_models import (
+    db, BookDB, StudentDB, BorrowRecordDB,
+    LOAN_PERIOD_DAYS, MAX_BORROW_LIMIT, FINE_PER_DAY
+)
+
+# Load environment variables from .env if present
+load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = "library_secret_key_2024"
 
-# ── Database Config ───────────────────────────
-# SQLite file saved inside the project folder as library.db
-app.config["SQLALCHEMY_DATABASE_URI"]        = "sqlite:///library.db"
+# ── Environment & Security Configuration ───────────────────────────
+flask_env = os.environ.get("FLASK_ENV", "production").lower()
+debug_env = os.environ.get("FLASK_DEBUG", "0").lower() in ("1", "true", "yes")
+
+# In production mode, debug mode must NEVER be active
+debug_mode = debug_env if flask_env != "production" else False
+
+secret_key = os.environ.get("SECRET_KEY")
+if not secret_key:
+    if flask_env == "production" and not debug_env:
+        raise RuntimeError(
+            "CRITICAL SECURITY CONFIGURATION ERROR: SECRET_KEY environment variable is not set. "
+            "Production startup aborted to protect application and session data."
+        )
+    # Generate ephemeral key strictly for development if none configured
+    import secrets
+    secret_key = secrets.token_hex(32)
+
+app.config["SECRET_KEY"] = secret_key
+
+# Database Config: SQLite file saved inside instance or configured via DATABASE_URL
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///library.db")
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
+# Session Cookie Security
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0").lower() in ("1", "true", "yes")
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=4)
+
 db.init_app(app)
+csrf = CSRFProtect(app)
 
 
 # ═══════════════════════════════════════════════
-#  ID GENERATORS
+#  SECURITY & ERROR HANDLERS
+# ═══════════════════════════════════════════════
+@app.errorhandler(CSRFError)
+def handle_csrf_error(e):
+    flash("Session security token expired or invalid. Please try again.", "error")
+    return redirect(request.referrer or url_for("dashboard")), 400
+
+
+# ═══════════════════════════════════════════════
+#  COLLISION-SAFE ID GENERATORS
 # ═══════════════════════════════════════════════
 def next_book_id():
-    last = BookDB.query.order_by(BookDB.id.desc()).first()
-    num  = (last.id + 1) if last else 1
+    """Generates next Book ID (B001, B002, ...) avoiding collisions."""
+    books = BookDB.query.with_entities(BookDB.book_id).all()
+    max_num = 0
+    for (bid,) in books:
+        if bid:
+            match = re.search(r"(\d+)$", bid)
+            if match:
+                max_num = max(max_num, int(match.group(1)))
+    last_pk = db.session.query(db.func.max(BookDB.id)).scalar() or 0
+    num = max(max_num, last_pk) + 1
+    while BookDB.query.filter_by(book_id=f"B{num:03d}").first() is not None:
+        num += 1
     return f"B{num:03d}"
 
+
 def next_student_id():
-    last = StudentDB.query.order_by(StudentDB.id.desc()).first()
-    num  = (last.id + 1) if last else 1
+    """Generates next Student ID (S001, S002, ...) avoiding collisions."""
+    students = StudentDB.query.with_entities(StudentDB.student_id).all()
+    max_num = 0
+    for (sid,) in students:
+        if sid:
+            match = re.search(r"(\d+)$", sid)
+            if match:
+                max_num = max(max_num, int(match.group(1)))
+    last_pk = db.session.query(db.func.max(StudentDB.id)).scalar() or 0
+    num = max(max_num, last_pk) + 1
+    while StudentDB.query.filter_by(student_id=f"S{num:03d}").first() is not None:
+        num += 1
     return f"S{num:03d}"
 
+
 def next_record_id():
-    last = BorrowRecordDB.query.order_by(BorrowRecordDB.id.desc()).first()
-    num  = (last.id + 1) if last else 1
+    """Generates next Borrow Record ID (R0001, R0002, ...) avoiding collisions."""
+    records = BorrowRecordDB.query.with_entities(BorrowRecordDB.record_id).all()
+    max_num = 0
+    for (rid,) in records:
+        if rid:
+            match = re.search(r"(\d+)$", rid)
+            if match:
+                max_num = max(max_num, int(match.group(1)))
+    last_pk = db.session.query(db.func.max(BorrowRecordDB.id)).scalar() or 0
+    num = max(max_num, last_pk) + 1
+    while BorrowRecordDB.query.filter_by(record_id=f"R{num:04d}").first() is not None:
+        num += 1
     return f"R{num:04d}"
 
 
@@ -71,18 +148,22 @@ def seed_if_empty():
         ("Meera Iyer",     "CS2024008", "Computer Science"),
     ]
 
-    for i, (title, author, genre, copies) in enumerate(sample_books, 1):
-        b = BookDB(book_id=f"B{i:03d}", title=title, author=author,
-                   genre=genre, total_copies=copies, available_copies=copies)
-        db.session.add(b)
+    try:
+        for i, (title, author, genre, copies) in enumerate(sample_books, 1):
+            b = BookDB(book_id=f"B{i:03d}", title=title, author=author,
+                       genre=genre, total_copies=copies, available_copies=copies)
+            db.session.add(b)
 
-    for i, (name, roll, branch) in enumerate(sample_students, 1):
-        s = StudentDB(student_id=f"S{i:03d}", name=name,
-                      roll_number=roll, branch=branch)
-        db.session.add(s)
+        for i, (name, roll, branch) in enumerate(sample_students, 1):
+            s = StudentDB(student_id=f"S{i:03d}", name=name,
+                          roll_number=roll, branch=branch)
+            db.session.add(s)
 
-    db.session.commit()
-    print("  ✔  Database seeded with sample data.")
+        db.session.commit()
+        print("  ✔  Database seeded with sample data.")
+    except Exception as e:
+        db.session.rollback()
+        print(f"  ✖  Failed to seed database: {e}")
 
 
 # ═══════════════════════════════════════════════
@@ -169,39 +250,99 @@ def add_book():
         title  = request.form.get("title",  "").strip()
         author = request.form.get("author", "").strip()
         genre  = request.form.get("genre",  "").strip()
-        copies = int(request.form.get("copies", 1))
+        copies_raw = request.form.get("copies", "").strip()
 
+        # Input Validation
         if not title or not author or not genre:
-            flash("All fields are required!", "error")
+            flash("Book title, author, and genre are required.", "error")
             return redirect(url_for("add_book"))
 
-        book = BookDB(
-            book_id         = next_book_id(),
-            title           = title,
-            author          = author,
-            genre           = genre,
-            total_copies    = copies,
-            available_copies= copies,
-        )
-        db.session.add(book)
-        db.session.commit()
-        flash(f"Book '{book.title}' added! (ID: {book.book_id})", "success")
-        return redirect(url_for("books_page"))
+        if len(title) > 200:
+            flash("Book title cannot exceed 200 characters.", "error")
+            return redirect(url_for("add_book"))
+
+        if len(author) > 200:
+            flash("Author name cannot exceed 200 characters.", "error")
+            return redirect(url_for("add_book"))
+
+        if len(genre) > 100:
+            flash("Genre cannot exceed 100 characters.", "error")
+            return redirect(url_for("add_book"))
+
+        try:
+            copies = int(copies_raw)
+        except (ValueError, TypeError):
+            flash("Number of copies must be a valid whole number.", "error")
+            return redirect(url_for("add_book"))
+
+        if copies <= 0:
+            flash("Number of copies must be greater than zero.", "error")
+            return redirect(url_for("add_book"))
+
+        if copies > 1000:
+            flash("Number of copies cannot exceed 1,000.", "error")
+            return redirect(url_for("add_book"))
+
+        try:
+            book = BookDB(
+                book_id         = next_book_id(),
+                title           = title,
+                author          = author,
+                genre           = genre,
+                total_copies    = copies,
+                available_copies= copies,
+            )
+            db.session.add(book)
+            db.session.commit()
+            flash(f"Book '{book.title}' added! (ID: {book.book_id})", "success")
+            return redirect(url_for("books_page"))
+        except IntegrityError:
+            db.session.rollback()
+            flash("Database conflict: Book ID already exists. Please try again.", "error")
+            return redirect(url_for("add_book"))
+        except Exception as e:
+            db.session.rollback()
+            flash(f"Failed to add book: {str(e)}", "error")
+            return redirect(url_for("add_book"))
 
     return render_template("add_book.html")
 
 
-@app.route("/books/delete/<book_id>")
+@app.route("/books/delete/<book_id>", methods=["POST"])
 def delete_book(book_id):
+    book_id = (book_id or "").strip()
+    if not book_id:
+        flash("Invalid book ID.", "error")
+        return redirect(url_for("books_page"))
+
     book = BookDB.query.filter_by(book_id=book_id).first()
     if not book:
-        flash("Book not found.", "error")
-    elif book.available_copies < book.total_copies:
-        flash(f"Cannot remove '{book.title}' — copies are currently issued.", "error")
-    else:
+        flash(f"Book with ID '{book_id}' was not found.", "error")
+        return redirect(url_for("books_page"))
+
+    # Security check: cannot delete if copies are currently issued
+    if book.available_copies < book.total_copies:
+        issued_count = book.total_copies - book.available_copies
+        flash(f"Cannot remove '{book.title}' — {issued_count} copy/copies currently issued.", "error")
+        return redirect(url_for("books_page"))
+
+    # Active borrows check
+    active_borrows = BorrowRecordDB.query.filter_by(book_id=book_id, is_returned=False).count()
+    if active_borrows > 0:
+        flash(f"Cannot remove '{book.title}' — active borrow records exist.", "error")
+        return redirect(url_for("books_page"))
+
+    try:
         db.session.delete(book)
         db.session.commit()
         flash(f"Book '{book.title}' removed.", "success")
+    except IntegrityError:
+        db.session.rollback()
+        flash(f"Cannot remove '{book.title}' because it has related records.", "error")
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Failed to remove book: {str(e)}", "error")
+
     return redirect(url_for("books_page"))
 
 
@@ -226,27 +367,53 @@ def students_page():
 def add_student():
     if request.method == "POST":
         name   = request.form.get("name",        "").strip()
-        roll   = request.form.get("roll_number", "").strip()
+        roll   = request.form.get("roll_number", "").strip().upper()
         branch = request.form.get("branch",      "").strip()
 
+        # Input Validation
         if not name or not roll or not branch:
-            flash("All fields are required!", "error")
+            flash("Student name, roll number, and branch are required.", "error")
             return redirect(url_for("add_student"))
 
-        if StudentDB.query.filter_by(roll_number=roll).first():
-            flash(f"Roll number '{roll}' already registered.", "error")
+        if len(name) > 200:
+            flash("Student name cannot exceed 200 characters.", "error")
             return redirect(url_for("add_student"))
 
-        student = StudentDB(
-            student_id  = next_student_id(),
-            name        = name,
-            roll_number = roll,
-            branch      = branch,
-        )
-        db.session.add(student)
-        db.session.commit()
-        flash(f"Student '{student.name}' registered! (ID: {student.student_id})", "success")
-        return redirect(url_for("students_page"))
+        if len(roll) > 50:
+            flash("Roll number cannot exceed 50 characters.", "error")
+            return redirect(url_for("add_student"))
+
+        if len(branch) > 100:
+            flash("Branch cannot exceed 100 characters.", "error")
+            return redirect(url_for("add_student"))
+
+        # Case-insensitive duplicate check
+        existing_student = StudentDB.query.filter(
+            db.func.upper(StudentDB.roll_number) == roll
+        ).first()
+        if existing_student:
+            flash(f"Roll number '{roll}' is already registered (assigned to {existing_student.name}).", "error")
+            return redirect(url_for("add_student"))
+
+        try:
+            student = StudentDB(
+                student_id  = next_student_id(),
+                name        = name,
+                roll_number = roll,
+                branch      = branch,
+            )
+            db.session.add(student)
+            db.session.commit()
+            flash(f"Student '{student.name}' registered! (ID: {student.student_id})", "success")
+            return redirect(url_for("students_page"))
+        except IntegrityError:
+            db.session.rollback()
+            flash(f"Roll number '{roll}' already exists.", "error")
+            return redirect(url_for("add_student"))
+        except Exception as e:
+            db.session.rollback()
+            flash(f"Failed to register student: {str(e)}", "error")
+            return redirect(url_for("add_student"))
 
     return render_template("add_student.html")
 
@@ -275,6 +442,10 @@ def issue_book():
         sid     = request.form.get("student_id", "").strip()
         book_id = request.form.get("book_id",    "").strip()
 
+        if not sid or not book_id:
+            flash("Both student and book must be selected.", "error")
+            return redirect(url_for("issue_book"))
+
         student = StudentDB.query.filter_by(student_id=sid).first()
         book    = BookDB.query.filter_by(book_id=book_id).first()
 
@@ -283,24 +454,35 @@ def issue_book():
         elif not book:
             flash(f"Book '{book_id}' not found.", "error")
         elif book_id in student.borrowed_book_ids:
-            flash(f"Student already has '{book.title}'.", "error")
+            flash(f"Student '{student.name}' already has '{book.title}' issued.", "error")
         elif not student.can_borrow():
             flash(f"Borrow limit reached ({MAX_BORROW_LIMIT} books max).", "error")
-        elif not book.is_available():
+        elif not book.is_available() or book.available_copies <= 0:
             flash(f"No copies of '{book.title}' available.", "error")
         else:
-            # Perform DB transaction
-            book.available_copies -= 1
-            record = BorrowRecordDB(
-                record_id  = next_record_id(),
-                student_id = sid,
-                book_id    = book_id,
-                issue_date = date.today(),
-                due_date   = date.today() + timedelta(days=LOAN_PERIOD_DAYS),
-            )
-            db.session.add(record)
-            db.session.commit()
-            flash(f"'{book.title}' issued to {student.name}. Due: {record.due_date}", "success")
+            try:
+                # Decrement copy count safely
+                issued = book.issue_copy()
+                if not issued:
+                    flash(f"Cannot issue '{book.title}': no available copies.", "error")
+                    return redirect(url_for("issue_book"))
+
+                record = BorrowRecordDB(
+                    record_id  = next_record_id(),
+                    student_id = student.student_id,
+                    book_id    = book.book_id,
+                    issue_date = date.today(),
+                    due_date   = date.today() + timedelta(days=LOAN_PERIOD_DAYS),
+                )
+                db.session.add(record)
+                db.session.commit()
+                flash(f"'{book.title}' issued to {student.name}. Due: {record.due_date}", "success")
+            except IntegrityError:
+                db.session.rollback()
+                flash("Database integrity error while creating borrow record.", "error")
+            except Exception as e:
+                db.session.rollback()
+                flash(f"Failed to issue book: {str(e)}", "error")
 
         return redirect(url_for("issue_book"))
 
@@ -318,6 +500,10 @@ def return_book():
         sid     = request.form.get("student_id", "").strip()
         book_id = request.form.get("book_id",    "").strip()
 
+        if not sid or not book_id:
+            flash("Student ID and Book ID are required.", "error")
+            return redirect(url_for("return_book"))
+
         student = StudentDB.query.filter_by(student_id=sid).first()
         book    = BookDB.query.filter_by(book_id=book_id).first()
 
@@ -325,20 +511,30 @@ def return_book():
             flash(f"Student '{sid}' not found.", "error")
         elif not book:
             flash(f"Book '{book_id}' not found.", "error")
-        elif book_id not in student.borrowed_book_ids:
-            flash(f"Student has not borrowed '{book.title}'.", "error")
         else:
             record = BorrowRecordDB.query.filter_by(
                 student_id=sid, book_id=book_id, is_returned=False
             ).first()
+
             if not record:
-                flash("No active borrow record found.", "error")
+                # Check if it was already returned
+                returned_record = BorrowRecordDB.query.filter_by(
+                    student_id=sid, book_id=book_id, is_returned=True
+                ).order_by(BorrowRecordDB.id.desc()).first()
+                if returned_record:
+                    flash(f"Book '{book.title}' was already returned on {returned_record.return_date}.", "error")
+                else:
+                    flash(f"Student has not borrowed '{book.title}'.", "error")
             else:
-                fine = record.close()
-                book.available_copies += 1
-                db.session.commit()
-                fine_msg = f" Fine: ₹{fine:.2f}" if fine > 0 else " No fine."
-                flash(f"'{book.title}' returned by {student.name}.{fine_msg}", "success")
+                try:
+                    fine = record.close()
+                    book.return_copy()
+                    db.session.commit()
+                    fine_msg = f" Fine: ₹{fine:.2f}" if fine > 0 else " No fine."
+                    flash(f"'{book.title}' returned by {student.name}.{fine_msg}", "success")
+                except Exception as e:
+                    db.session.rollback()
+                    flash(f"Failed to process return: {str(e)}", "error")
 
         return redirect(url_for("return_book"))
 
@@ -417,7 +613,9 @@ with app.app_context():
     seed_if_empty()       # Loads sample data only on first run
 
 if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
     print("\n  📚 Library Management System")
     print("  Database: library.db (SQLite)")
-    print("  Open in browser: http://127.0.0.1:5000\n")
-    app.run(debug=True, port=5000)
+    print(f"  Open in browser: http://127.0.0.1:{port}")
+    print(f"  Debug mode: {'ON' if debug_mode else 'OFF'}\n")
+    app.run(debug=debug_mode, port=port)

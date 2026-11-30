@@ -19,6 +19,7 @@
         <div class="apple-card">
             <div class="apple-card-body" style="padding: 36px;">
                 <form method="POST" action="{{ url_for('add_book') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="apple-form-group">
                         <label class="apple-label">Book Title <span class="required">*</span></label>
                         <input type="text" class="apple-input" name="title" required

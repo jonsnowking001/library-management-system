@@ -73,10 +73,17 @@ cd library-management-system
 
 ### 2. Install Dependencies
 ```bash
-pip install flask flask-sqlalchemy
+pip install -r requirements.txt
 ```
 
-### 3. Run the Web Application
+### 3. Environment Configuration
+Copy the template and adjust settings as needed:
+```bash
+cp .env.example .env
+```
+Ensure a strong `SECRET_KEY` is provided for session security and CSRF protection.
+
+### 4. Run the Web Application
 ```bash
 python app.py
 ```

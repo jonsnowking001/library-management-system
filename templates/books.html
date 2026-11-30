@@ -84,11 +84,12 @@
                         </td>
                         <td>
                             {% if book.available_copies == book.total_copies %}
-                            <a href="{{ url_for('delete_book', book_id=book.book_id) }}"
-                               class="apple-btn apple-btn-danger apple-btn-sm"
-                               onclick="return confirm('Remove {{ book.title }}?')">
-                                <i class="bi bi-trash3"></i>
-                            </a>
+                            <form method="POST" action="{{ url_for('delete_book', book_id=book.book_id) }}" style="display: inline-block; margin: 0;" onsubmit="return confirm('Remove {{ book.title }}?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="apple-btn apple-btn-danger apple-btn-sm" style="border: none; cursor: pointer;" title="Remove Book">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
                             {% endif %}
                         </td>
                     </tr>

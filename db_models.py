@@ -37,6 +37,20 @@ class BookDB(db.Model):
     def is_available(self):
         return self.available_copies > 0
 
+    def issue_copy(self):
+        """Safely decrement available count. Returns False if none left or invalid."""
+        if self.available_copies > 0:
+            self.available_copies -= 1
+            return True
+        return False
+
+    def return_copy(self):
+        """Safely increment available count (capped at total_copies)."""
+        if self.available_copies < self.total_copies:
+            self.available_copies += 1
+            return True
+        return False
+
     def to_dict(self):
         return {
             "book_id"         : self.book_id,
@@ -118,9 +132,11 @@ class BorrowRecordDB(db.Model):
         return self.fine_amount
 
     def close(self):
-        self.return_date = date.today()
-        self.is_returned = True
-        return self.calculate_fine()
+        if not self.is_returned:
+            self.return_date = date.today()
+            self.is_returned = True
+            return self.calculate_fine()
+        return self.fine_amount
 
     def to_dict(self):
         return {
